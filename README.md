@@ -56,6 +56,50 @@ pip install -e ".[dev]"
 pre-commit install
 ```
 
+#### Running SEACells (CPU & GPU)
+
+The core API is unchanged. A minimal run:
+
+```python
+import SEACells
+
+# ad: AnnData with a low-dim embedding in ad.obsm ('X_pca' for RNA, 'X_svd' for ATAC)
+model = SEACells.core.SEACells(
+    ad,
+    build_kernel_on='X_pca',   # 'X_svd' for scATAC
+    n_SEACells=90,             # number of metacells (heuristic: ~1 per 75 cells)
+)
+model.construct_kernel_matrix()
+model.fit(min_iter=10, max_iter=100)   # converges in ~15-50 iterations
+
+# metacell assignments are written to ad.obs['SEACell']; aggregate raw counts:
+meta_ad = SEACells.core.summarize_by_SEACell(ad, SEACells_label='SEACell', summarize_layer='raw')
+```
+
+**GPU acceleration (optimized).** Pass `use_gpu=True, use_unified=True` to run the
+end-to-end GPU implementation (`SEACells.model.SEACellsModel`) — everything else is
+identical:
+
+```python
+model = SEACells.core.SEACells(
+    ad, build_kernel_on='X_pca', n_SEACells=90,
+    use_gpu=True,        # run on GPU (needs cupy + cuML / RAPIDS)
+    use_unified=True,    # use the optimized unified backend
+)
+model.construct_kernel_matrix()
+model.fit(min_iter=10, max_iter=100)
+```
+
+It keeps the kernel and weight matrices resident on the GPU, uses exact GPU kNN
+(cuML) and a memory-scalable reconstruction error, and scales to ~100k cells in a few GB
+(a full 100k-cell fit runs in ~10 min on one A100; see
+[`benchmarks/`](benchmarks/) and [`docs/SEACells_explained.md`](docs/SEACells_explained.md)).
+`use_unified=True` also works with `use_gpu=False` (an optimized, single-source CPU path).
+
+**Backward compatible.** `use_unified` defaults to `False`, so existing code is unchanged:
+the default CPU path (`use_gpu=False`) and the legacy `use_gpu=True` / `use_sparse=True`
+backends all behave exactly as before. `use_unified` is strictly opt-in.
+
 #### Usage
 
 1. <b>ATAC preprocessing</b>:
