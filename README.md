@@ -2,59 +2,25 @@
 
 **S**ingle-c**E**ll **A**ggregation for High Resolution **Cell S**tates
 
-#### Installation and dependencies
+#### Installation
 
-1.  SEACells has been implemented in Python3.8 can be installed via pip:
-    $> pip install cmake
-    $> pip install SEACells
-    It can also be installed directly from source.
-
-        $> git clone https://github.com/dpeerlab/SEACells.git
-        $> cd SEACells
-        $> python setup.py install
-
-2.  If you are using `conda`, you can use the `environment.yaml` to create a new environment and install SEACells.
+Uses [**uv**](https://docs.astral.sh/uv/); exact versions are pinned in `uv.lock`.
+Install uv once with `curl -LsSf https://astral.sh/uv/install.sh | sh`, then:
 
 ```
-conda env create -n seacells --file environment.yaml
-conda activate seacells
+git clone https://github.com/dpeerlab/SEACells.git && cd SEACells
+uv sync                 # CPU — works anywhere
+uv sync --extra gpu     # + RAPIDS/CuPy/FAISS (NVIDIA GPU, CUDA 13, Linux/x86_64)
+uv sync --extra dev     # + linting/pre-commit hooks
 ```
 
-3. You can also use `pip` to install the requirements
+This builds a `.venv` with SEACells installed editable. Run code with
+`uv run python ...` or `source .venv/bin/activate`. The GPU wheels come from the
+NVIDIA pip index (preconfigured in `pyproject.toml`); validated on A100 80GB.
 
-```
-pip install -r requirements.txt
-```
-
-And then follow step (1)
-
-4. MulticoreTSNE issues can be solved using
-
-```
-conda create --name seacells -c conda-forge -c bioconda cython python=3.8
-conda activate seacells
-pip install git+https://github.com/settylab/Palantir@removeTSNE
-git clone https://github.com/dpeerlab/SEACells.git
-cd SEACells
-python setup.py install
-```
-
-4. SEACells depends on a number of `python3` packages available on pypi and these dependencies are listed in `setup.py`.
-
-    All the dependencies will be automatically installed using the above commands
-
-5. To uninstall:
-   $> pip uninstall SEACells
-
-6. To install the developer installation of SEACells, run
-
-```
-git clone https://github.com/dpeerlab/SEACells.git
-cd SEACells.git
-
-pip install -e ".[dev]"
-pre-commit install
-```
+> **On NFS/shared filesystems:** keep uv's cache on the same mount as your
+> checkout (`export UV_CACHE_DIR=/same/mount/.cache/uv`) — a cross-mount cache
+> can make uv write empty package files.
 
 #### Running SEACells (CPU & GPU)
 
