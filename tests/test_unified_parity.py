@@ -5,7 +5,6 @@ These encode the guarantees established during the GPU rewrite:
 * the unified CPU backend reproduces the legacy ``cpu_dense`` optimizer exactly given the
   same kernel and initialization;
 * the memory-scalable reduced-form RSS equals the direct ``||M - MBA||_F``;
-* the incremental ``_updateB`` matches the naive dense update;
 * the GPU backend matches the CPU backend, per stage, when both use the same kernel + init
   (GPU tests are skipped automatically when no CUDA device / cupy is available).
 
@@ -99,16 +98,6 @@ def test_unified_cpu_matches_legacy(fixed_init, ad):
     assert np.abs(np.asarray(new.A_) - np.asarray(ref.A_)).max() < 1e-10
     assert np.abs(np.asarray(new.B_) - np.asarray(ref.B_)).max() < 1e-10
     assert np.abs(np.array(new.RSS_iters) - np.array(ref.RSS_iters)).max() < 1e-9
-
-
-def test_incremental_updateB_matches_naive(fixed_init, ad):
-    """Incremental _updateB matches the naive dense update (same A, B, K)."""
-    M, arch, A0 = fixed_init
-    m = _fit(False, M, arch, A0, ad)
-    A, B = m.A_, m.B_
-    B_inc = m._updateB_incremental(A, B.copy())
-    B_naive = m._updateB_naive(A, B.copy())
-    assert np.abs(B_inc - B_naive).max() < 1e-5
 
 
 @gpu_required

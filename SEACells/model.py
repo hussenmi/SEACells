@@ -96,9 +96,6 @@ class SEACellsModel:
         self.max_FW_iter = max_franke_wolfe_iters
         self.verbose = verbose
         self.l2_penalty = l2_penalty
-        # B-update: use the incremental KB gather (cheaper per iter, wins at large n) when
-        # n >= this threshold, else the naive dense K@B (lower overhead at small n).
-        self._incremental_min_n = 15000
 
         self.RSS_iters = []
         self.convergence_epsilon = convergence_epsilon
@@ -248,20 +245,40 @@ class SEACellsModel:
         self.archetypes = all_ix
 
     def _get_waypoint_centers(self, n_waypoints=None):
-        """Waypoint (max-min) sampling on diffusion components (Palantir, CPU).
+        """Waypoint (max-min) sampling on diffusion components (Palantir).
 
-        Diffusion maps have no GPU implementation and this is a one-time init step, so it
-        always runs on the host and returns numpy indices.
+        The diffusion-map eigendecomposition is the dominant cost of this one-time init
+        step. When ``use_gpu`` is set and the installed Palantir exposes the ``use_gpu``
+        option (with cupy available), that eigendecomposition runs on the GPU while the
+        kNN kernel stays on the host, so results match the CPU path to ~1e-7. Otherwise
+        it transparently falls back to the CPU solver.
         """
+        import inspect
+
         import palantir
 
         k = n_waypoints if n_waypoints is not None else self.k
         ad = self.ad
         pca_components = pd.DataFrame(ad.obsm[self.build_kernel_on]).set_index(ad.obs_names)
 
+        dm_kwargs = {}
+        if self.use_gpu:
+            try:
+                sig = inspect.signature(palantir.utils.run_diffusion_maps)
+                if "use_gpu" in sig.parameters:
+                    from palantir._gpu import is_gpu_available
+
+                    if is_gpu_available():
+                        dm_kwargs["use_gpu"] = True
+            except Exception:
+                pass
+
         if self.verbose:
-            print(f"Computing diffusion components from {self.build_kernel_on} for waypoints ...")
-        dm_res = palantir.utils.run_diffusion_maps(pca_components, n_components=self.n_neighbors)
+            where = "GPU eig" if dm_kwargs.get("use_gpu") else "CPU"
+            print(f"Computing diffusion components from {self.build_kernel_on} for waypoints ({where}) ...")
+        dm_res = palantir.utils.run_diffusion_maps(
+            pca_components, n_components=self.n_neighbors, **dm_kwargs
+        )
         dc_components = palantir.utils.determine_multiscale_space(dm_res, n_eigs=self.n_waypoint_eigs)
 
         if self.verbose:
@@ -409,59 +426,9 @@ class SEACellsModel:
     def _updateB(self, A, B_prev):
         """Frank-Wolfe update of the archetype matrix ``B`` (n x k) given ``A``.
 
-        Dispatches to the incremental update for large ``n`` (see :meth:`_updateB_incremental`)
-        and the naive dense update otherwise (lower overhead at small ``n``).
+        Dense update: recomputes ``K @ B`` each inner iteration. The scatter step
+        ``B <- (1-f) B + f e`` is applied in place via a scatter-add.
         """
-        if A.shape[1] >= self._incremental_min_n:
-            return self._updateB_incremental(A, B_prev)
-        return self._updateB_naive(A, B_prev)
-
-    def _updateB_incremental(self, A, B_prev):
-        """B update that maintains ``KB = K @ B`` incrementally instead of recomputing the
-        ``n x n`` sparse-times-dense product every inner iteration.
-
-        The FW step is ``B <- (1-f) B + f e`` with ``e`` a one-hot column selector, so by
-        linearity ``KB <- (1-f) KB + f (K @ e)``, and ``K @ e`` is just a gather of ``k``
-        columns of ``K``. Using the symmetry ``K = K^T`` the columns are gathered as rows
-        (``K[amins, :].T``), which is ~12x cheaper than a dense ``K @ B`` on GPU.
-
-        ``KB`` is accumulated in float64 so the running sum does not drift from a fresh
-        ``K @ B`` even over many inner iterations -- this removes the need for the periodic
-        exact recompute (each of which was itself a full ``K @ B``). Mathematically
-        identical to :meth:`_updateB_naive`.
-        """
-        xp = self.xp
-        k, n = A.shape
-        B = B_prev
-
-        t1 = A.dot(A.T)  # (k, k)
-        t2 = self.K.dot(A.T)  # (n, k)
-        KB = self.K.dot(B)  # (n, k), maintained incrementally in float64
-        if self.sp.issparse(KB):
-            KB = KB.toarray()
-        KB = xp.ascontiguousarray(KB, dtype=xp.float64)
-
-        cols = xp.arange(k)
-        t = 0
-        while t < self.max_FW_iter:
-            G = KB.dot(t1) - t2  # (n, k); factor of 2 is irrelevant to the argmin
-            amins = xp.argmin(G, axis=0)  # (k,) selected row per column
-            f = 2.0 / (t + 2.0)
-
-            # K @ e for one-hot selector e == gather k columns of K == rows of K^T (symmetric)
-            Ke = self.K[amins, :]
-            if self.sp.issparse(Ke):
-                Ke = Ke.toarray()
-
-            KB *= 1.0 - f
-            KB += f * Ke.T  # (n, k)
-            B = (1.0 - f) * B
-            B[amins, cols] += f
-            t += 1
-        return B
-
-    def _updateB_naive(self, A, B_prev):
-        """Reference B update that recomputes ``K @ B`` each iteration (for parity tests)."""
         xp = self.xp
         k, n = A.shape
         B = B_prev

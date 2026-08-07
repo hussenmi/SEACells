@@ -2,6 +2,12 @@
 
 **S**ingle-c**E**ll **A**ggregation for High Resolution **Cell S**tates
 
+SEACells identifies **metacells**: groups of cells in the same biological state, found by
+archetypal analysis on a nearest-neighbor kernel built from a low-dimensional embedding
+(`X_pca` for scRNA-seq, `X_svd` for scATAC-seq). This denoises the data while preserving
+heterogeneity, giving a high-resolution set of cell states for downstream analysis. See the
+[paper](https://www.nature.com/articles/s41587-023-01716-9) for the method.
+
 #### Installation
 
 Uses [**uv**](https://docs.astral.sh/uv/); exact versions are pinned in `uv.lock`.
@@ -17,10 +23,6 @@ uv sync --extra dev     # + linting/pre-commit hooks
 This builds a `.venv` with SEACells installed editable. Run code with
 `uv run python ...` or `source .venv/bin/activate`. The GPU wheels come from the
 NVIDIA pip index (preconfigured in `pyproject.toml`); validated on A100 80GB.
-
-> **On NFS/shared filesystems:** keep uv's cache on the same mount as your
-> checkout (`export UV_CACHE_DIR=/same/mount/.cache/uv`) — a cross-mount cache
-> can make uv write empty package files.
 
 #### Running SEACells (CPU & GPU)
 
@@ -59,7 +61,7 @@ model.fit(min_iter=10, max_iter=100)
 It keeps the kernel and weight matrices resident on the GPU, uses exact GPU kNN
 (cuML) and a memory-scalable reconstruction error, and scales to ~100k cells in a few GB
 (a full 100k-cell fit runs in ~10 min on one A100; see
-[`benchmarks/`](benchmarks/) and [`docs/SEACells_explained.md`](docs/SEACells_explained.md)).
+[`docs/gpu_speed_and_scale.md`](docs/gpu_speed_and_scale.md)).
 `use_unified=True` also works with `use_gpu=False` (an optimized, single-source CPU path).
 
 **Backward compatible.** `use_unified` defaults to `False`, so existing code is unchanged:
