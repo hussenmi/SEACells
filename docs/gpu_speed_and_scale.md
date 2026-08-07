@@ -38,7 +38,9 @@ GPU converge along the same RSS curve; the final RSS matches to `3e-5` and 94% o
 metacells are identical (the rest are boundary cells with equal RSS — CPU vs GPU
 float ordering, not a change in the result).
 
-![GPU speed and scale benchmark](../benchmarks/residency_rss_benchmark.png)
+![GPU speed and scale benchmark](../benchmarks/speed_and_scale/residency_rss_benchmark.png)
+
+Benchmark scripts + data: [`benchmarks/speed_and_scale/`](../benchmarks/speed_and_scale/).
 
 ---
 
