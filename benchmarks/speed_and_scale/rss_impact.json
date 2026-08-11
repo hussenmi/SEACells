@@ -1,0 +1,72 @@
+[
+  {
+    "n": 6881,
+    "k": 91,
+    "rss_new_s": 0.0020394418388605118,
+    "rss_old_s": 0.010692980140447617,
+    "old_fits": true,
+    "old_dense_bytes": 189392644.0,
+    "our_dense_bytes": 2504684.0,
+    "label": "cd34"
+  },
+  {
+    "n": 6881,
+    "k": 91,
+    "rss_new_s": 0.0017861835658550262,
+    "rss_old_s": 0.008484847843647003,
+    "old_fits": true,
+    "old_dense_bytes": 189392644.0,
+    "our_dense_bytes": 2504684.0,
+    "label": "GSE_6881"
+  },
+  {
+    "n": 15000,
+    "k": 200,
+    "rss_new_s": 0.006845146417617798,
+    "rss_old_s": 0.033691028133034706,
+    "old_fits": true,
+    "old_dense_bytes": 900000000.0,
+    "our_dense_bytes": 12000000.0,
+    "label": "GSE_15000"
+  },
+  {
+    "n": 30000,
+    "k": 400,
+    "rss_new_s": 0.027943551540374756,
+    "rss_old_s": 0.10766627639532089,
+    "old_fits": true,
+    "old_dense_bytes": 3600000000.0,
+    "our_dense_bytes": 48000000.0,
+    "label": "GSE_30000"
+  },
+  {
+    "n": 45000,
+    "k": 600,
+    "rss_new_s": 0.07081794552505016,
+    "rss_old_s": 0.27641886845231056,
+    "old_fits": true,
+    "old_dense_bytes": 8100000000.0,
+    "our_dense_bytes": 108000000.0,
+    "label": "GSE_45000"
+  },
+  {
+    "n": 60000,
+    "k": 800,
+    "rss_new_s": 0.1469887774437666,
+    "rss_old_s": 1.8743324354290962,
+    "old_fits": true,
+    "old_dense_bytes": 14400000000.0,
+    "our_dense_bytes": 192000000.0,
+    "label": "GSE_60000"
+  },
+  {
+    "n": 77146,
+    "k": 1028,
+    "rss_new_s": 0.25824835896492004,
+    "rss_old_s": 3.536090835928917,
+    "old_fits": true,
+    "old_dense_bytes": 23806021264.0,
+    "our_dense_bytes": 317224352.0,
+    "label": "GSE_77146"
+  }
+]
